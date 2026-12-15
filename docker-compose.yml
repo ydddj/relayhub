@@ -3,21 +3,17 @@ services:
     image: ghcr.io/ydddj/relayhub:1.0.0
     container_name: relayhub
     restart: unless-stopped
-    user: "10001:10001"
     ports:
       - "18118:18118"
-    environment:
-      - RELAYHUB_PORT=18118
-      - RELAYHUB_BIND=0.0.0.0
-      - RELAYHUB_DATA_DIR=/data
-      # Optional: set true when served behind HTTPS reverse proxy
-      - RELAYHUB_COOKIE_SECURE=false
     volumes:
-      # Mount existing MediRecv /data volume for lossless migration, or a fresh volume for zero-config init
-      - ./data:/data
-    healthcheck:
-      test: ["CMD", "/usr/local/bin/relayhub", "healthcheck"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
+      - relayhub-data:/data
+      # 进阶：若需挂载宿主机目录（bind mount），请先在宿主机执行：
+      #   mkdir -p ./data && chown -R 10001:10001 ./data
+      # 然后注释上方命名卷并取消下方注释：
+      # - ./data:/data
+    # 进阶：通过 HTTPS 反向代理访问时，可取消下方注释启用 Secure Cookie
+    # environment:
+    #   - RELAYHUB_COOKIE_SECURE=true
+
+volumes:
+  relayhub-data:

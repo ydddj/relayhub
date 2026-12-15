@@ -20,7 +20,9 @@
 4. **超时未确认告警双轨升级**：
    - 支持通过 `escalate_route_id` 直连内部多渠道路由投递，同时 100% 保留外部 `escalate_webhook_url` 回调。
 
-## 快速启动（零配置）
+## 快速启动（零配置 · 开箱即用）
+
+官方 `docker-compose.yml` 默认使用 Docker 命名卷 `relayhub-data:/data`（镜像已内置非 root `10001:10001` 运行身份、健康检查与默认环境变量），**无需任何手动 `chown` 或预先建目录**，直接启动即可：
 
 ```bash
 docker compose up -d
@@ -30,12 +32,22 @@ docker logs relayhub
 
 访问 `http://<宿主机IP>:18118/admin` 登录 Liquid Glass 工作台。
 
-## 从 MediRecv 数据卷无损迁移
+### 进阶：宿主机目录挂载（Bind Mount）
 
-直接将原 MediRecv 的 `/data` 挂载目录指向 RelayHub 的 `/data`，并保留原有环境变量或 `/run/secrets/*` 挂载即可无缝接管：
+如果你更习惯将数据直接落在宿主机目录（例如 `./data`），由于容器默认以非 root 用户 `10001:10001` 运行，**必须先提前创建目录并赋权**，否则首次启动写入 `/data/secrets.json` 会报 `Permission denied`：
 
 ```bash
-docker run -d --name relayhub -u 10001:10001 \
+mkdir -p ./data && chown -R 10001:10001 ./data
+```
+
+然后按 `docker-compose.yml` 中的注释说明，将 `relayhub-data:/data` 切换为 `./data:/data` 后执行 `docker compose up -d`。
+
+## 从 MediRecv 数据卷无损迁移
+
+直接将原 MediRecv 的 `/data` 挂载目录指向 RelayHub 的 `/data`（如目录属主非 `10001:10001`，请先执行 `chown -R 10001:10001 /path/to/medirecv_data`），并保留原有环境变量或 `/run/secrets/*` 挂载即可无缝接管：
+
+```bash
+docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
   ghcr.io/ydddj/relayhub:1.0.0
