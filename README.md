@@ -1,10 +1,10 @@
-# RelayHub v2.0.1
+# RelayHub v2.1.0
 
 **RelayHub** 是一款面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心（`linux/amd64` & `linux/arm64` 原生双架构镜像，零外部 CDN 依赖）。
 
 ---
 
-## 核心特性（v2.0.1）
+## 核心特性（v2.1.0）
 
 1. **均衡插件化架构（默认极简 · 按需安装）**
    - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
@@ -104,11 +104,12 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 
 ---
 
-## 内置官方离线插件源与多架构插件商店
+## 独立官方插件商店与离线兜底源（v2.1.0 四仓解耦）
 
-- 镜像默认内置环境变量 `RELAYHUB_BUNDLED_PLUGINS_DIR=/opt/relayhub/official-plugins`（对运行用户 `10001` 只读）；
-- 远程商店源支持按当前架构（`linux-amd64` / `linux-arm64`，可通过 `RELAYHUB_ARCH` 覆写）自动解析 `downloads.<arch>`；
-- 当远程源不可达或与内置版本相同时，插件商店自动提供 `bundled://<plugin_id>` 离线官方源并强制校验 SHA-256；当远程源发布更新版本时自动优先提示升级。
+- **独立官方插件商店仓**：自 `v2.1.0` 起，官方插件已彻底解耦至独立商店仓库 [`ydddj/relayhub-plugins`](https://github.com/ydddj/relayhub-plugins)（默认在线商店源：`https://raw.githubusercontent.com/ydddj/relayhub-plugins/main/catalog.json`）；
+- **无重启在线热更新**：官方插件独立迭代发版后，用户可在 Web 管理台「插件中心 -> 插件商店」直接一键安装或升级至最新版本，**无需等待主程序发版、无需重新拉取主镜像、无需重启容器**；
+- **内置官方离线兜底源（`bundled://`）**：官方镜像默认构建模式（`PLUGIN_BUNDLE_MODE=release`）通过 `official-plugins.lock.json` 与 `SHA256SUMS` 双重强校验预置对应架构的 4 个官方插件包于只读目录 `RELAYHUB_BUNDLED_PLUGINS_DIR=/opt/relayhub/official-plugins`（对运行用户 `10001` 只读），断网或受限网络环境亦可一键离线安装；同时支持 `local`（本地预打包目录注入）与 `none`（纯在线极速最小镜像）模式；
+- **多架构与升级策略**：远程商店源按当前架构（`linux-amd64` / `linux-arm64`，可通过 `RELAYHUB_ARCH` 覆写）自动解析 `downloads.<arch>`；当远程源发布更高版本时自动覆盖内置版本提示升级，所有远程与离线安装包均强制校验 64 位 SHA-256。
 
 ---
 
@@ -119,7 +120,7 @@ chown -R 10001:10001 /path/to/medirecv_data
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
-  ghcr.io/ydddj/relayhub:2.0.1
+  ghcr.io/ydddj/relayhub:2.1.0
 ```
 
 ## 防锁死：重置管理员账号与密码（即时热加载，无需重启容器）
@@ -138,7 +139,5 @@ docker exec -it relayhub relayhub reset-password --username opsadmin --password 
 make ui-check        # JS 语法 + UI_STANDARD.md 静态门禁
 make test            # Core Rust 单元与集成测试
 make clippy          # Core Clippy 零告警检查
-make test-plugins    # 全部 4 个官方插件测试
-make clippy-plugins  # 全部 4 个官方插件 Clippy 零告警检查
-make docker-e2e      # 构建 relayhub:2.0.1 镜像并执行真容器全链路 E2E
+make docker-e2e      # 构建 relayhub:2.1.0 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
 ```

@@ -1,6 +1,6 @@
 services:
   relayhub:
-    image: ghcr.io/ydddj/relayhub:2.0.1
+    image: ghcr.io/ydddj/relayhub:2.1.0
     container_name: relayhub
     restart: unless-stopped
     ports:
