@@ -1,61 +1,128 @@
-# RelayHub v1.0.0
+# RelayHub v2.0.0
 
-**RelayHub** 是面向 Mediary 生态的 Rust 单二进制统一告警接收与多渠道通知路由器，融合了 **MediRecv v1.3.0**（有状态告警收敛、HMAC-SHA256 验签、去重冷却与 ACK 状态机）与 **Notify-Router**（持久化出站队列、指数退避重试与多渠道分发）核心能力。
+**RelayHub** 是一款面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心（`linux/amd64` & `linux/arm64` 原生双架构镜像，零外部 CDN 依赖）。
 
-## 核心特性
+---
 
-1. **100% 向后兼容 MediRecv v1.3.0 与无损迁移**：
-   - 直接挂载原 MediRecv 数据卷（`/data/queue.db` 与 `/data/runtime_config.json`），自动保留全部存量告警记录并平滑扩展通知路由表；
-   - 完整保留 `GET /health`、`POST /webhook`（兼 `POST /`）、`GET /queue`、`POST /ack`、`GET/PUT /config`（含三级来源优先级与 `RECV-120-01` `<redacted>` 递归防护）。
-2. **零配置启动 + 人机分离三权鉴权（`/data/secrets.json`）**：
-   - 首次无配置启动自动生成随机 16 位管理员密码（Argon2id 哈希落盘）、64 位 `API Token`、64 位 `Webhook Secret` 与会话签名密钥，**仅在首次创建时于容器 stdout 打印一次**；后续重启绝不再打印明文。
-   - **Web 会话（人用）**：用户名 + 密码登录 → HMAC-SHA256 签名 `HttpOnly; SameSite=Lax` Cookie + 单 IP 300 秒 10 次失败限流（`429`）+ CSRF 防护 + 改密自增 `session_version` 即时踢掉旧会话。
-   - **API Token（机器/脚本/推送源）**：独立用于 `/api/service/notify`、`/queue`、`/ack`、`/config`，支持 Web 后台一键轮换与自定义设置，改 Web 密码绝不中断自动化调用。
-   - **Webhook Secret（MediBell 入站）**：独立用于 `/webhook` 的 HMAC-SHA256 验签，支持 Web 后台一键轮换与自定义设置。
-   - **凭据优先级**：`/run/secrets/*` 文件（只读锁定） **>** `/data/secrets.json` **>** 环境变量（`RELAYHUB_*` > `MEDIRECV_*` > `DOORBELL_*` > `NOTIFY_API_TOKEN`） **>** 自动生成。
-3. **多渠道通知路由核心（Phase 1 MVP 首批 4 渠道）**：
-   - 兼容 `POST/GET /api/service/notify` 与 Bark 路径传参 `/api/service/notify/{route_id}/{title}/{content}`；
-   - 内置 `qywx`（企微自建应用，含 `access_token` 缓存、`40014`/`42001` 自动刷新重试与 UTF-8 安全字节截断）、`webhook`、`bark`（JSON POST / URL 编码 GET）、`telegram`（安全 HTML 转义 + `sendPhoto`/`sendMessage`）；
-   - SQLite `outbox`/`deliveries` 持久队列 + `tokio::sync::Notify` 零延迟唤醒 + 指数退避 `[10, 60, 300, 1800]` 秒 + 启动崩溃自愈。
-4. **超时未确认告警双轨升级**：
-   - 支持通过 `escalate_route_id` 直连内部多渠道路由投递，同时 100% 保留外部 `escalate_webhook_url` 回调。
+## 核心特性（v2.0.0）
 
-## 快速启动（零配置 · 开箱即用）
+1. **均衡插件化架构（默认极简 · 按需安装）**
+   - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
+   - **内置 4 大官方插件离线商店源（`bundled://`）**：镜像已为当前架构预打包 4 个纯 Rust 官方插件（位于只读 `/opt/relayhub/official-plugins`），**首次启动绝不强制开启**，在 Web 后台「插件中心 -> 插件商店」**即使断网或无法直连 GitHub 也可一键按需安装并启用**：
+     - `emby_adapter`：Emby 媒体通知适配器（兼容 JSON / multipart / form-urlencoded，提取季集/评分/规格/海报与详情链接，自动注册 4 套中文 MiniJinja 模板并上报监控）；
+     - `ops_adapters`：运维三合一适配器（PVE / Gotify 入站、Watchtower 容器更新报告解析、哪吒监控通知增强钩子、定时 HTTP 服务健康巡检）；
+     - `channels_ext`：6 大扩展通知渠道合集（飞书自建应用/群机器人、钉钉加签机器人、Discord Embed、Email SMTP 隐式 TLS/STARTTLS、PushDeer、Server酱³）；
+     - `qywx_bot`：企业微信双向加密回调（纯 Rust `WXBizMsgCrypt`、时间戳防重放、跨进程文件锁持久去重与交互运维指令）。
+   - **零密钥隔离执行环境**：插件子进程严格清空宿主环境变量，仅注入 `RELAYHUB_HOST_URL` / `RELAYHUB_PLUGIN_ID` / `RELAYHUB_PLUGIN_TOKEN`（按 Scope 授权）与专属数据目录；远程/离线安装强制校验 SHA-256 与安全归档边界（拒绝路径穿越、符号链接、超限解压）。
 
-官方 `docker-compose.yml` 默认使用 Docker 命名卷 `relayhub-data:/data`（镜像已内置非 root `10001:10001` 运行身份、健康检查与默认环境变量），**无需任何手动 `chown` 或预先建目录**，直接启动即可：
+2. **全链路入站鉴权兼容与严格安全隔离**
+   - **入站推送与非公开插件路由**（`/v1/notify`、`/notify/{route_id}`、`/api/service/notify*` 以及非公开插件入站别名）统一支持 4 种鉴权方式（常量时间比对）：
+     - `X-RelayHub-Token: <API_TOKEN>`
+     - `Authorization: Bearer <API_TOKEN>`
+     - `X-Gotify-Key: <API_TOKEN>`（原生兼容 Proxmox VE / Gotify 客户端）
+     - `?token=<API_TOKEN>` 查询参数（原生兼容 Emby / Watchtower / 简单脚本 Webhook）
+   - **凭据彻底防泄露剥离**：宿主向插件转发入站请求前自动剥离 `Authorization`、`Cookie`、`X-RelayHub-Token`、`X-Gotify-Key` 等敏感请求头以及 `?token=` 查询参数；日志与错误响应自动脱敏。
+   - **管理后台严格隔离**：`/api/admin/*` 管理接口**绝不接受 `?token=` 或 `X-Gotify-Key`**，仅接受 Web 会话 Cookie（含 CSRF 防护）或 `Authorization: Bearer` / `X-RelayHub-Token`。
+
+3. **安全管理台与数据治理**
+   - **零配置启动 + 三权分立凭据（`/data/secrets.json`，权限 `0600`）**：首次启动自动生成随机 16 位管理员密码（Argon2id 哈希落盘）、64 位 `API Token`、64 位 `Webhook Secret` 与会话签名密钥，仅在首次启动 stdout 打印一次；
+   - **管理员改名与改密**：支持 Web 后台及 `POST /api/admin/profile`（兼 `/api/admin/account`）修改管理员用户名与密码，变更后立即递增 `session_version` 踢掉全部历史会话；
+   - **极简设置、原子导入导出与在线热备**：支持 `GET /api/admin/export` / `PUT /api/admin/import`（跨 SQLite 与 `runtime_config.json` 两阶段原子事务，失败自动回滚）、SQLite 在线热备份与下载（`/api/admin/backups/*`）及历史记录按天自动清理；
+   - **100% 无损接管 MediRecv v1.3.0**：保留 `POST /webhook`（HMAC-SHA256 验签与去重冷却）、`GET /queue`、`POST /ack`、`GET/PUT /config` 与超时未确认告警双轨升级。
+
+---
+
+## 快速启动（Docker Compose · 零门槛开箱即用）
+
+官方 `docker-compose.yml` 默认使用命名卷 `relayhub-data:/data`（镜像内置非 root `10001:10001` 运行身份、健康检查与内置官方离线插件源），**无需任何手动 `chown` 或预建目录**：
 
 ```bash
 docker compose up -d
-# 查看首次启动一次性打印的初始管理员密码、API Token 与 Webhook Secret
+# 查看首次启动一次性打印的初始管理员账号、密码、API Token 与 Webhook Secret
 docker logs relayhub
 ```
 
-访问 `http://<宿主机IP>:18118/admin` 登录 Liquid Glass 工作台。
+浏览器打开 `http://<宿主机IP>:18118/admin` 登录管理后台：
+1. 首次登录后建议在「安全中心」修改管理员用户名或密码；
+2. 在「通知路由」创建内置渠道（企微 / Bark / Telegram / Webhook）与路由；
+3. 按需打开「插件中心 -> 插件商店」，一键安装并启用 `emby_adapter` / `ops_adapters` / `channels_ext` / `qywx_bot`（断网/NAS 环境自动走 `bundled://` 内置官方源）。
 
 ### 进阶：宿主机目录挂载（Bind Mount）
 
-如果你更习惯将数据直接落在宿主机目录（例如 `./data`），由于容器默认以非 root 用户 `10001:10001` 运行，**必须先提前创建目录并赋权**，否则首次启动写入 `/data/secrets.json` 会报 `Permission denied`：
+如需将数据目录直接映射到宿主机（例如 `./data`），由于容器以非 root 用户 `10001:10001` 运行，请先创建并赋权：
 
 ```bash
 mkdir -p ./data && chown -R 10001:10001 ./data
 ```
 
-然后按 `docker-compose.yml` 中的注释说明，将 `relayhub-data:/data` 切换为 `./data:/data` 后执行 `docker compose up -d`。
+随后按 `docker-compose.yml` 中的注释将 `relayhub-data:/data` 切换为 `./data:/data` 并启动。
+
+---
+
+## 常见推送源无缝迁移示例
+
+### 1. 通用业务通知（`/v1/notify`、`/notify/{route_id}`、`/api/service/notify`）
+
+```bash
+# 方式 A：Authorization Bearer 请求头（推荐）
+curl -X POST "http://127.0.0.1:18118/v1/notify" \
+  -H "Authorization: Bearer <API_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"route_id":"ops_alert","title":"备份完成","content":"每日增量备份已成功归档"}'
+
+# 方式 B：?token= 查询参数 + 路径指定路由
+curl -X POST "http://127.0.0.1:18118/notify/ops_alert?token=<API_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"任务完成","content":"同步脚本执行成功"}'
+```
+
+### 2. Emby Webhook（启用 `emby_adapter` 插件）
+在 Emby 后台 -> Webhooks 添加通知地址（使用 `?token=`，无需自定义 Header）：
+```text
+http://<relayhub>:18118/api/service/emby/notify/<route_id>?token=<API_TOKEN>
+```
+
+### 3. Proxmox VE / Gotify（启用 `ops_adapters` 插件）
+在 PVE 管理台 -> Datacenter -> Notifications -> Add Gotify：
+- **Server URL**：`http://<relayhub>:18118/api/service/pve/notify/<route_id>`（PVE 会自动追加 `/message` 并携带 `X-Gotify-Key` 请求头）
+- **API Token**：填写 RelayHub 的 `<API_TOKEN>`
+
+### 4. Watchtower（启用 `ops_adapters` 插件）
+将 Watchtower 通知 Webhook 指向：
+```text
+http://<relayhub>:18118/api/service/watchtower/notify/<route_id>?token=<API_TOKEN>
+```
+
+### 5. 哪吒监控（启用 `ops_adapters` 插件的 `notify_hook`）
+将哪吒通知 Webhook 指向 `/v1/notify?token=<API_TOKEN>` 或 `/api/service/notify`（请求体含 `route_id`、`title`、`content`），插件仅在命中哪吒专用路由或显式来源标识时自动美化图标并上报 `nezha:<node>` 监控实体，绝不误伤普通业务告警。
+
+### 6. 企业微信双向回调（启用 `qywx_bot` 插件）
+在企微自建应用 -> 接收消息 API 填写公开回调 URL（无需 API Token，由插件通过 `WXBizMsgCrypt` 独立验签解密）：
+```text
+https://<your-domain>/api/plugins/qywx_bot/callback
+```
+
+---
+
+## 内置官方离线插件源与多架构插件商店
+
+- 镜像默认内置环境变量 `RELAYHUB_BUNDLED_PLUGINS_DIR=/opt/relayhub/official-plugins`（对运行用户 `10001` 只读）；
+- 远程商店源支持按当前架构（`linux-amd64` / `linux-arm64`，可通过 `RELAYHUB_ARCH` 覆写）自动解析 `downloads.<arch>`；
+- 当远程源不可达或与内置版本相同时，插件商店自动提供 `bundled://<plugin_id>` 离线官方源并强制校验 SHA-256；当远程源发布更新版本时自动优先提示升级。
+
+---
 
 ## 从 MediRecv 数据卷无损迁移
 
-直接将原 MediRecv 的 `/data` 挂载目录指向 RelayHub 的 `/data`（如目录属主非 `10001:10001`，请先执行 `chown -R 10001:10001 /path/to/medirecv_data`），并保留原有环境变量或 `/run/secrets/*` 挂载即可无缝接管：
-
 ```bash
+chown -R 10001:10001 /path/to/medirecv_data
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
-  ghcr.io/ydddj/relayhub:1.0.0
+  ghcr.io/ydddj/relayhub:2.0.0
 ```
 
 ## 防锁死：重置管理员密码
-
-如果忘记 Web 管理台密码，直接在容器内执行内置 CLI（不传 `--password` 时自动生成 16 位随机新密码并打印，同时踢掉全部旧会话）：
 
 ```bash
 docker exec -it relayhub relayhub reset-password
@@ -63,29 +130,13 @@ docker exec -it relayhub relayhub reset-password
 docker exec -it relayhub relayhub reset-password --password 'YourNewStrongPassword123'
 ```
 
-## 对接 MediBell 与外部通知推送
-
-- **MediBell Webhook 入站**：目标 URL 填 `http://<relayhub>:18118/webhook`，签名密钥填安全页中的 `Webhook Secret`。
-- **外部推送入站（兼容 Notify-Router）**：
+## 本地研发与质量门禁
 
 ```bash
-curl -X POST "http://127.0.0.1:18118/api/service/notify" \
-  -H "Authorization: Bearer <API_TOKEN>" \
-  -H "Content-Type: application/json" \
-  -d '{"route_id":"ops_alert","title":"备份完成","content":"Media 库已完成每日增量备份"}'
-```
-
-## 投递可靠性、补账机制与幂等边界
-
-- **发送成功本地补账**：上游渠道返回 2xx 后，Worker 先退避重试主库写 `sent`；若主库因瞬时 I/O 或锁异常未能立即落库，会原子追加记录至 `/data/sent_acks.jsonl`（权限 `0600` + `fsync`）绝不重发消息，并由 Worker 循环与重启启动阶段**优先重放补账日志核销为 `sent`**，再将剩余未出现在补账日志中的崩溃 `processing` 任务恢复为 `retry`。
-- **分布式 at-least-once 边界**：若进程在发出上游 HTTP 请求后、尚未收到上游 HTTP 响应的瞬间被强杀（`SIGKILL` / 断电），系统无法获知上游是否已接收，重启后将按 at-least-once 语义重投，该窗口内依赖上游通道自身幂等性。
-- **双轨超时升级**：`escalate_route_id`（内部路由，同事务幂等入队）与 `escalate_webhook_url`（外部回调）按目标分别记录在 `event_escalations` 表中；单边失败独立重试，互不覆盖也不重复触发已成功目标。
-
-## 本地研发与测试
-
-```bash
-make ui-check      # JS 语法 + UI_STANDARD.md 静态门禁
-make test          # Rust 单元与集成测试（自动检测本机 rustc 或使用 rust:1.86-bookworm 容器）
-make clippy        # cargo clippy --all-targets -- -D warnings
-make docker-e2e    # 构建非 root Docker 镜像并执行全链路 E2E
+make ui-check        # JS 语法 + UI_STANDARD.md 静态门禁
+make test            # Core Rust 单元与集成测试
+make clippy          # Core Clippy 零告警检查
+make test-plugins    # 全部 4 个官方插件测试
+make clippy-plugins  # 全部 4 个官方插件 Clippy 零告警检查
+make docker-e2e      # 构建 relayhub:2.0.0 镜像并执行真容器全链路 E2E
 ```
