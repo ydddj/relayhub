@@ -7,9 +7,11 @@ services:
       - "18118:18118"
     volumes:
       - relayhub-data:/data
-      # 进阶：若需挂载宿主机目录（bind mount），请先在宿主机执行：
+      # 进阶：若需挂载宿主机目录（bind mount），直接注释上方命名卷并取消下方注释即可。
+      # 默认启动时入口脚本会自动安全修复持久化目录属主并降权至 10001:10001（零 root 特权）运行，
+      # 无需在宿主机手动执行 chown；仅在显式配置 user: "10001:10001"、Kubernetes 启用
+      # runAsNonRoot: true（需同时指定 runAsUser/runAsGroup: 10001）或 RELAYHUB_AUTO_CHOWN=false 时需预先赋权：
       #   mkdir -p ./data && chown -R 10001:10001 ./data
-      # 然后注释上方命名卷并取消下方注释：
       # - ./data:/data
     # 进阶：通过 HTTPS 反向代理访问时，可取消下方注释启用 Secure Cookie；
     # 镜像已内置全部 4 个官方插件的离线商店源（/opt/relayhub/official-plugins），断网亦可一键安装。

@@ -34,7 +34,7 @@
 
 ## 快速启动（Docker Compose · 零门槛开箱即用）
 
-官方 `docker-compose.yml` 默认使用命名卷 `relayhub-data:/data`（镜像内置非 root `10001:10001` 运行身份、健康检查与内置官方离线插件源），**无需任何手动 `chown` 或预建目录**：
+官方 `docker-compose.yml` 默认使用命名卷 `relayhub-data:/data`（启动时入口脚本会自动确保 `/data` 属主正确并立即降权至非 root `10001:10001`、零 root capability 运行主进程，同时内置健康检查与官方离线插件源），**无论使用命名卷还是宿主机目录挂载均无需手动 `chown`**：
 
 ```bash
 docker compose up -d
@@ -47,15 +47,32 @@ docker logs relayhub
 2. 在「通知路由」创建内置渠道（企微 / Bark / Telegram / Webhook）与路由；
 3. 按需打开「插件中心 -> 插件商店」，一键安装并启用 `emby_adapter` / `ops_adapters` / `channels_ext` / `qywx_bot`（断网/NAS 环境自动走 `bundled://` 内置官方源）。
 
-### 进阶：宿主机目录挂载（Bind Mount）
+### 进阶：宿主机目录挂载（Bind Mount）与 Kubernetes 非 Root 部署
 
-如需将数据目录直接映射到宿主机（例如 `./data`），由于容器以非 root 用户 `10001:10001` 运行，请先创建并赋权：
+如需将数据目录直接映射到宿主机（例如 `./data`），按 `docker-compose.yml` 中的注释将 `relayhub-data:/data` 切换为 `./data:/data` 后直接启动即可——容器入口脚本会在启动时自动安全修复持久化目录属主（不跟随符号链接、不跨越嵌套挂载点）并立即降权至 `10001:10001` 运行 `relayhub`，**无需手动执行 `chown`**。
 
-```bash
-mkdir -p ./data && chown -R 10001:10001 ./data
+> 如需显式以非 root 模式启动（例如 `user: "10001:10001"`）或设置 `RELAYHUB_AUTO_CHOWN=false` 关闭自动修复，请先在宿主机预先赋权：
+> ```bash
+> mkdir -p ./data && chown -R 10001:10001 ./data
+> ```
+
+在 **Kubernetes** 中启用 `runAsNonRoot: true` 时，由于镜像元数据默认以入口脚本启动后再降权至 `10001:10001`（未硬编码 `USER` 指令），若仅设置 `runAsNonRoot: true` 而不指定 UID 会被 kubelet 拒绝启动，**必须同时声明 `runAsUser: 10001` 与 `runAsGroup: 10001`**（并配合 `fsGroup: 10001` 或预先将持久化目录属主设为 `10001:10001`）：
+
+```yaml
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+  containers:
+    - name: relayhub
+      image: ghcr.io/ydddj/relayhub:2.1.0
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
 ```
-
-随后按 `docker-compose.yml` 中的注释将 `relayhub-data:/data` 切换为 `./data:/data` 并启动。
 
 ---
 
@@ -115,8 +132,9 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 
 ## 从 MediRecv 数据卷无损迁移
 
+直接挂载原有 MediRecv 数据目录即可；容器默认启动时会自动将目录属主安全修复为 `10001:10001` 并降权运行（如显式指定 `--user 10001:10001` 或 `RELAYHUB_AUTO_CHOWN=false`，需先手动执行 `chown -R 10001:10001 /path/to/medirecv_data`）：
+
 ```bash
-chown -R 10001:10001 /path/to/medirecv_data
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
