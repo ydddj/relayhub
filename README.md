@@ -1,10 +1,10 @@
-# RelayHub v2.0.0
+# RelayHub v2.0.1
 
 **RelayHub** 是一款面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心（`linux/amd64` & `linux/arm64` 原生双架构镜像，零外部 CDN 依赖）。
 
 ---
 
-## 核心特性（v2.0.0）
+## 核心特性（v2.0.1）
 
 1. **均衡插件化架构（默认极简 · 按需安装）**
    - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
@@ -119,15 +119,17 @@ chown -R 10001:10001 /path/to/medirecv_data
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
-  ghcr.io/ydddj/relayhub:2.0.0
+  ghcr.io/ydddj/relayhub:2.0.1
 ```
 
-## 防锁死：重置管理员密码
+## 防锁死：重置管理员账号与密码（即时热加载，无需重启容器）
 
 ```bash
 docker exec -it relayhub relayhub reset-password
-# 或指定新密码：
+# 指定新密码：
 docker exec -it relayhub relayhub reset-password --password 'YourNewStrongPassword123'
+# 同时修改用户名与密码：
+docker exec -it relayhub relayhub reset-password --username opsadmin --password 'YourNewStrongPassword123'
 ```
 
 ## 本地研发与质量门禁
@@ -138,5 +140,5 @@ make test            # Core Rust 单元与集成测试
 make clippy          # Core Clippy 零告警检查
 make test-plugins    # 全部 4 个官方插件测试
 make clippy-plugins  # 全部 4 个官方插件 Clippy 零告警检查
-make docker-e2e      # 构建 relayhub:2.0.0 镜像并执行真容器全链路 E2E
+make docker-e2e      # 构建 relayhub:2.0.1 镜像并执行真容器全链路 E2E
 ```
