@@ -19,11 +19,18 @@
 
 1. **均衡插件化架构（默认极简 · 按需安装）**
    - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
-   - **内置 4 大官方插件离线商店源（`bundled://`）**：镜像已为当前架构预打包 4 个纯 Rust 官方插件（位于只读 `/opt/relayhub/official-plugins`），**首次启动绝不强制开启**，在 Web 后台「插件中心 -> 插件商店」**即使断网或无法直连 GitHub 也可一键按需安装并启用**：
+   - **内置全部 11 个官方插件离线商店源（`bundled://`）**：镜像已为当前架构预打包全部 11 个纯 Rust 官方插件（位于只读 `/opt/relayhub/official-plugins`），**首次启动绝不强制开启**，在 Web 后台「插件中心 -> 插件商店」**即使断网或无法直连 GitHub 也可一键按需安装并启用**：
      - `emby_adapter`：Emby 媒体通知适配器（兼容 JSON / multipart / form-urlencoded，提取季集/评分/规格/海报与详情链接，自动注册 4 套中文 MiniJinja 模板并上报监控）；
      - `ops_adapters`：运维三合一适配器（PVE / Gotify 入站、Watchtower 容器更新报告解析、哪吒监控通知增强钩子、定时 HTTP 服务健康巡检）；
      - `channels_ext`：6 大扩展通知渠道合集（飞书自建应用/群机器人、钉钉加签机器人、Discord Embed、Email SMTP 隐式 TLS/STARTTLS、PushDeer、Server酱³）；
-     - `qywx_bot`：企业微信双向加密回调（纯 Rust `WXBizMsgCrypt`、时间戳防重放、跨进程文件锁持久去重与交互运维指令）。
+     - `qywx_bot`：企业微信双向加密回调（纯 Rust `WXBizMsgCrypt`、时间戳防重放、跨进程文件锁持久去重与交互运维指令）；
+     - `ndu_monitor`：NDU 更新监控（直接监控 DockerHub 镜像和 GitHub Release 并通过 RelayHub 路由发送更新通知）；
+     - `baiyun_traffic`：白菜云流量监控（采集订阅用量，在监控中心展示状态并按每日报告窗口推送流量报告）；
+     - `muse_inbox`：Muse 收件箱（接收企业微信应用加密回调回复消息，去重入箱供 Muse 读取，可选自动回执）；
+     - `analytics_dashboard`：多维统计大盘与告警报表（只读观测 24h/7d 告警流量，纯 SVG 自托管大盘、定时日报/周报与防公式注入 CSV/JSON 导出）；
+     - `silence_oncall`：静默排班与值班分派（周期性静默窗口含跨午夜、一次性维护日历、紧急关键词穿透与值班轮换自动分派，含独立可视化排班页）；
+     - `webhook_studio`：多源 Webhook 接入与调试台（统一接入 Alertmanager、Grafana、Uptime Kuma、GitHub、GitLab 与通用 JSON Webhook，内置 fail-closed 强验签与交互式调试台）；
+     - `public_ip_monitor`：公网 IP 变更监控（定时通过多源探测本机出口公网 IPv4/IPv6，变更时经指定路由发送通知并同步上报 Monitor 状态）。
    - **零密钥隔离执行环境**：插件子进程严格清空宿主环境变量，仅注入 `RELAYHUB_HOST_URL` / `RELAYHUB_PLUGIN_ID` / `RELAYHUB_PLUGIN_TOKEN`（按 Scope 授权）与专属数据目录；远程/离线安装强制校验 SHA-256 与安全归档边界（拒绝路径穿越、符号链接、超限解压）。
 
 2. **全链路入站鉴权兼容与严格安全隔离**
@@ -56,7 +63,7 @@ docker logs relayhub
 浏览器打开 `http://<宿主机IP>:18118/admin` 登录管理后台：
 1. 首次登录后建议在「安全中心」修改管理员用户名或密码；
 2. 在「通知路由」创建内置渠道（企微 / Bark / Telegram / Webhook）与路由；
-3. 按需打开「插件中心 -> 插件商店」，一键安装并启用 `emby_adapter` / `ops_adapters` / `channels_ext` / `qywx_bot`（断网/NAS 环境自动走 `bundled://` 内置官方源）。
+3. 按需打开「插件中心 -> 插件商店」，一键安装并启用任意内置官方插件（共 10 个，断网/NAS 环境自动走 `bundled://` 内置官方源）。
 
 ### 进阶：宿主机目录挂载（Bind Mount）与 Kubernetes 非 Root 部署
 
@@ -102,6 +109,12 @@ curl -X POST "http://127.0.0.1:18118/v1/notify" \
 curl -X POST "http://127.0.0.1:18118/notify/ops_alert?token=<API_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{"title":"任务完成","content":"同步脚本执行成功"}'
+
+# 方式 C：指定 template_type + template_vars 按模板渲染（可显式传 title/content 覆盖对应字段）
+curl -X POST "http://127.0.0.1:18118/v1/notify" \
+  -H "Authorization: Bearer <API_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"route_id":"ops_alert","template_type":"generic.notify","template_vars":{"title":"备份完成","summary":"每日增量备份已成功归档"}}'
 ```
 
 ### 2. Emby Webhook（启用 `emby_adapter` 插件）
@@ -136,7 +149,7 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 
 - **独立官方插件商店仓**：自 `v2.1.0` 起，官方插件已彻底解耦至独立商店仓库 [`ydddj/relayhub-plugins`](https://github.com/ydddj/relayhub-plugins)（默认在线商店源：`https://raw.githubusercontent.com/ydddj/relayhub-plugins/main/catalog.json`）；
 - **无重启在线热更新**：官方插件独立迭代发版后，用户可在 Web 管理台「插件中心 -> 插件商店」直接一键安装或升级至最新版本，**无需等待主程序发版、无需重新拉取主镜像、无需重启容器**；
-- **内置官方离线兜底源（`bundled://`）**：官方镜像默认构建模式（`PLUGIN_BUNDLE_MODE=release`）通过 `official-plugins.lock.json` 与 `SHA256SUMS` 双重强校验预置对应架构的 4 个官方插件包于只读目录 `RELAYHUB_BUNDLED_PLUGINS_DIR=/opt/relayhub/official-plugins`（对运行用户 `10001` 只读），断网或受限网络环境亦可一键离线安装；同时支持 `local`（本地预打包目录注入）与 `none`（纯在线极速最小镜像）模式；
+- **内置官方离线兜底源（`bundled://`）**：官方镜像默认构建模式（`PLUGIN_BUNDLE_MODE=release`）通过 `official-plugins.lock.json` 与 `SHA256SUMS` 双重强校验预置对应架构的全部 11 个官方插件包于只读目录 `RELAYHUB_BUNDLED_PLUGINS_DIR=/opt/relayhub/official-plugins`（对运行用户 `10001` 只读），断网或受限网络环境亦可一键离线安装；同时支持 `local`（本地预打包目录注入）与 `none`（纯在线极速最小镜像）模式；
 - **多架构与升级策略**：远程商店源按当前架构（`linux-amd64` / `linux-arm64`，可通过 `RELAYHUB_ARCH` 覆写）自动解析 `downloads.<arch>`；当远程源发布更高版本时自动覆盖内置版本提示升级，所有远程与离线安装包均强制校验 64 位 SHA-256。
 
 ---
