@@ -43,7 +43,7 @@
    - **管理后台严格隔离**：`/api/admin/*` 管理接口**绝不接受 `?token=` 或 `X-Gotify-Key`**，仅接受 Web 会话 Cookie（含 CSRF 防护）或 `Authorization: Bearer` / `X-RelayHub-Token`。
 
 3. **安全管理台与数据治理**
-   - **零配置启动 + 三权分立凭据（`/data/secrets.json`，权限 `0600`）**：首次启动自动生成随机 16 位管理员密码（Argon2id 哈希落盘）、64 位 `API Token`、64 位 `Webhook Secret` 与会话签名密钥，仅在首次启动 stdout 打印一次；
+   - **零日志明文 + SQLite 原子凭据存储（`queue.db` `system_secrets` 表，权限 `0600`）**：全新启动进入未初始化安全封锁态，通过 WebUI 首次初始化向导创建管理员账号（Argon2id 哈希落盘），同时自动生成 64 位 `API Token`、64 位 `Webhook Secret` 与会话签名密钥，全程零日志明文打印；旧版 `/data/secrets.json` 升级时自动无缝迁移并归档为 `secrets.json.migrated`；在线热备自动剥离凭据且恢复备份绝不覆盖当前管理员凭据；
    - **管理员改名与改密**：支持 Web 后台及 `POST /api/admin/profile`（兼 `/api/admin/account`）修改管理员用户名与密码，变更后立即递增 `session_version` 踢掉全部历史会话；
    - **极简设置、原子导入导出与在线热备**：支持 `GET /api/admin/export` / `PUT /api/admin/import`（跨 SQLite 与 `runtime_config.json` 两阶段原子事务，失败自动回滚）、SQLite 在线热备份与下载（`/api/admin/backups/*`）及历史记录按天自动清理；
    - **100% 无损接管 MediRecv v1.3.0**：保留 `POST /webhook`（HMAC-SHA256 验签与去重冷却）、`GET /queue`、`POST /ack`、`GET/PUT /config` 与超时未确认告警双轨升级。
@@ -56,13 +56,11 @@
 
 ```bash
 docker compose up -d
-# 查看首次启动一次性打印的初始管理员账号、密码、API Token 与 Webhook Secret
-docker logs relayhub
 ```
 
-浏览器打开 `http://<宿主机IP>:18118/admin` 登录管理后台：
-1. 首次登录后建议在「安全中心」修改管理员用户名或密码；
-2. 在「通知路由」创建内置渠道（企微 / Bark / Telegram / Webhook）与路由；
+浏览器打开 `http://<宿主机IP>:18118/admin` 完成首次初始化并进入管理后台：
+1. 首次访问会自动进入「首次初始化 · 创建管理员」页面，设置管理员用户名与密码后自动登录（全程零日志明文凭据；如用于 CI/自动化无人值守编排，可通过环境变量 `RELAYHUB_ADMIN_PASSWORD` 静默初始化）；
+2. 登录后可在「安全与凭据」查看或轮换 `API Token` 与 `Webhook Secret`，在「通知路由」创建内置渠道（企微 / Bark / Telegram / Webhook）与路由；
 3. 按需打开「插件中心 -> 插件商店」，一键安装并启用任意内置官方插件（共 10 个，断网/NAS 环境自动走 `bundled://` 内置官方源）。
 
 ### 进阶：宿主机目录挂载（Bind Mount）与 Kubernetes 非 Root 部署
