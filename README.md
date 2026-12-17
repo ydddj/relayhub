@@ -5,17 +5,17 @@
     <img alt="RelayHub" src="assets/logo-wordmark-light.svg" width="300" />
   </picture>
 
-  <p><strong>v2.1.0</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
+  <p><strong>v2.3.0</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
   <p><code>Rust Single Binary</code> · <code>linux/amd64 &amp; linux/arm64</code> · <code>Zero External CDN</code></p>
 </div>
 
-# RelayHub v2.1.0
+# RelayHub v2.3.0
 
 **RelayHub** 是一款面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心（`linux/amd64` & `linux/arm64` 原生双架构镜像，零外部 CDN 依赖）。
 
 ---
 
-## 核心特性（v2.1.0）
+## 核心特性（v2.3.0）
 
 1. **均衡插件化架构（默认极简 · 按需安装）**
    - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
@@ -83,7 +83,7 @@ spec:
     fsGroup: 10001
   containers:
     - name: relayhub
-      image: ghcr.io/ydddj/relayhub:2.1.0
+      image: ghcr.io/ydddj/relayhub:v2.3.0
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
@@ -156,7 +156,7 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 
 官方 GHCR 多架构镜像（`ghcr.io/ydddj/relayhub`）在 CI 中遵循 **「先按不可变 digest 推送 → Sigstore OIDC 无密钥 Cosign 签名与即时验签 → 仅验签通过后提升 OCI 标签」** 流程，确保任意对外可见标签均指向已完成签名的镜像摘要：
 
-- **不可变版本发布（`vX.Y.Z` / `X.Y.Z` + 公开仓 Release `SHA256SUMS`）**：仅由 `refs/tags/v*` 标签推送或手动 `workflow_dispatch` 显式开启 `publish_release=true` 触发；发布前强制校验 Git tag 与 `Cargo.toml` 版本一致，且若远端同名版本标签或公开仓 Release `SHA256SUMS` 已存在不同摘要则立即拦截，绝不静默覆盖历史版本。
+- **不可变版本发布（`vX.Y.Z` / `X.Y.Z` + 公开仓 Release `SHA256SUMS`）**：仅由 `refs/tags/v*` 标签推送或手动 `workflow_dispatch` 显式开启 `publish_release=true`（或指定匹配的 `release_tag`）触发；发布前强制校验 Git tag 与 `Cargo.toml` 版本一致，且若远端同名精确版本标签（`vX.Y.Z` / `X.Y.Z`）或公开仓 Release `SHA256SUMS` 已存在不同摘要则立即拦截，绝不静默覆盖历史版本；同次发布按 SemVer 同步推进浮动小版本标签 `vX.Y` 与 `latest`。
 - **滚动主干构建（`latest` / `sha-<short>`）**：常规 `main` 分支推送仅更新 `latest` 与 `sha-<short>` 滚动标签并上传工作流产物 `SHA256SUMS`，不会修改已发布的 `vX.Y.Z` / `X.Y.Z` 标签及公开仓 Release 资产。
 
 ### 1. 使用 Cosign 验证镜像签名（Sigstore OIDC）
@@ -167,7 +167,7 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 cosign verify \
   --certificate-identity-regexp='^https://github\.com/ydddj/relayhub-src/\.github/workflows/ghcr\.yml@refs/(heads/main|tags/v.+)$' \
   --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
-  ghcr.io/ydddj/relayhub:2.1.0
+  ghcr.io/ydddj/relayhub:v2.3.0
 ```
 
 > 生产环境建议进一步按不可变 digest 验签并固定部署：`ghcr.io/ydddj/relayhub@sha256:<manifest_digest>`。
@@ -178,10 +178,10 @@ cosign verify \
 
 ```bash
 # 查看远端多架构 manifest digest 及各平台 digest
-docker buildx imagetools inspect ghcr.io/ydddj/relayhub:2.1.0
+docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.3.0
 
 # 查看本地已拉取镜像的 RepoDigest
-docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:2.1.0
+docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.3.0
 
 # 与 Release 发布的 SHA256SUMS 逐项比对
 cat SHA256SUMS
@@ -197,7 +197,7 @@ cat SHA256SUMS
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
-  ghcr.io/ydddj/relayhub:2.1.0
+  ghcr.io/ydddj/relayhub:v2.3.0
 ```
 
 ## 防锁死：重置管理员账号与密码（即时热加载，无需重启容器）
@@ -216,5 +216,5 @@ docker exec -it relayhub relayhub reset-password --username opsadmin --password 
 make ui-check        # JS 语法 + UI_STANDARD.md 静态门禁
 make test            # Core Rust 单元与集成测试
 make clippy          # Core Clippy 零告警检查
-make docker-e2e      # 构建 relayhub:2.1.0 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
+make docker-e2e      # 构建 relayhub:2.3.0 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
 ```
