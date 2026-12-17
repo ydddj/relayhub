@@ -154,6 +154,43 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 
 ---
 
+## 镜像验签与校验和核验
+
+官方 GHCR 多架构镜像（`ghcr.io/ydddj/relayhub`）在 CI 中遵循 **「先按不可变 digest 推送 → Sigstore OIDC 无密钥 Cosign 签名与即时验签 → 仅验签通过后提升 OCI 标签」** 流程，确保任意对外可见标签均指向已完成签名的镜像摘要：
+
+- **不可变版本发布（`vX.Y.Z` / `X.Y.Z` + 公开仓 Release `SHA256SUMS`）**：仅由 `refs/tags/v*` 标签推送或手动 `workflow_dispatch` 显式开启 `publish_release=true` 触发；发布前强制校验 Git tag 与 `Cargo.toml` 版本一致，且若远端同名版本标签或公开仓 Release `SHA256SUMS` 已存在不同摘要则立即拦截，绝不静默覆盖历史版本。
+- **滚动主干构建（`latest` / `sha-<short>`）**：常规 `main` 分支推送仅更新 `latest` 与 `sha-<short>` 滚动标签并上传工作流产物 `SHA256SUMS`，不会修改已发布的 `vX.Y.Z` / `X.Y.Z` 标签及公开仓 Release 资产。
+
+### 1. 使用 Cosign 验证镜像签名（Sigstore OIDC）
+
+拉取或部署前，可使用 [`cosign`](https://docs.sigstore.dev/cosign/system_config/installation/) 校验镜像确由官方源码仓（`ydddj/relayhub-src`）的 GitHub Actions 工作流签发：
+
+```bash
+cosign verify \
+  --certificate-identity-regexp='^https://github\.com/ydddj/relayhub-src/\.github/workflows/ghcr\.yml@refs/(heads/main|tags/v.+)$' \
+  --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+  ghcr.io/ydddj/relayhub:2.1.0
+```
+
+> 生产环境建议进一步按不可变 digest 验签并固定部署：`ghcr.io/ydddj/relayhub@sha256:<manifest_digest>`。
+
+### 2. 核对 `SHA256SUMS` 镜像摘要
+
+从 `https://github.com/ydddj/relayhub/releases` 下载对应版本的 `SHA256SUMS`，并核对多架构 manifest digest 与分架构（`linux/amd64`、`linux/arm64`）digest：
+
+```bash
+# 查看远端多架构 manifest digest 及各平台 digest
+docker buildx imagetools inspect ghcr.io/ydddj/relayhub:2.1.0
+
+# 查看本地已拉取镜像的 RepoDigest
+docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:2.1.0
+
+# 与 Release 发布的 SHA256SUMS 逐项比对
+cat SHA256SUMS
+```
+
+---
+
 ## 从 MediRecv 数据卷无损迁移
 
 直接挂载原有 MediRecv 数据目录即可；容器默认启动时会自动将目录属主安全修复为 `10001:10001` 并降权运行（如显式指定 `--user 10001:10001` 或 `RELAYHUB_AUTO_CHOWN=false`，需先手动执行 `chown -R 10001:10001 /path/to/medirecv_data`）：
