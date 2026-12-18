@@ -5,17 +5,17 @@
     <img alt="RelayHub" src="assets/logo-wordmark-light.svg" width="300" />
   </picture>
 
-  <p><strong>v2.3.1</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
+  <p><strong>v2.3.2</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
   <p><code>Rust Single Binary</code> · <code>linux/amd64 &amp; linux/arm64</code> · <code>Zero External CDN</code></p>
 </div>
 
-# RelayHub v2.3.1
+# RelayHub v2.3.2
 
 **RelayHub** 是一款面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心（`linux/amd64` & `linux/arm64` 原生双架构镜像，零外部 CDN 依赖）。
 
 ---
 
-## 核心特性（v2.3.1）
+## 核心特性（v2.3.2）
 
 1. **均衡插件化架构（默认极简 · 按需安装）**
    - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
@@ -83,7 +83,7 @@ spec:
     fsGroup: 10001
   containers:
     - name: relayhub
-      image: ghcr.io/ydddj/relayhub:v2.3.1
+      image: ghcr.io/ydddj/relayhub:v2.3.2
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
@@ -167,7 +167,7 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 cosign verify \
   --certificate-identity-regexp='^https://github\.com/ydddj/relayhub-src/\.github/workflows/ghcr\.yml@refs/(heads/main|tags/v.+)$' \
   --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
-  ghcr.io/ydddj/relayhub:v2.3.1
+  ghcr.io/ydddj/relayhub:v2.3.2
 ```
 
 > 生产环境建议进一步按不可变 digest 验签并固定部署：`ghcr.io/ydddj/relayhub@sha256:<manifest_digest>`。
@@ -178,10 +178,10 @@ cosign verify \
 
 ```bash
 # 查看远端多架构 manifest digest 及各平台 digest
-docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.3.1
+docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.3.2
 
 # 查看本地已拉取镜像的 RepoDigest
-docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.3.1
+docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.3.2
 
 # 与 Release 发布的 SHA256SUMS 逐项比对
 cat SHA256SUMS
@@ -197,7 +197,7 @@ cat SHA256SUMS
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
-  ghcr.io/ydddj/relayhub:v2.3.1
+  ghcr.io/ydddj/relayhub:v2.3.2
 ```
 
 ## 防锁死：重置管理员账号与密码（即时热加载，无需重启容器）
@@ -216,5 +216,5 @@ docker exec -it relayhub relayhub reset-password --username opsadmin --password 
 make ui-check        # JS 语法 + UI_STANDARD.md 静态门禁
 make test            # Core Rust 单元与集成测试
 make clippy          # Core Clippy 零告警检查
-make docker-e2e      # 构建 relayhub:2.3.1 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
+make docker-e2e      # 构建 relayhub:2.3.2 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
 ```
