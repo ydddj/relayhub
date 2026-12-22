@@ -1,6 +1,6 @@
 services:
   relayhub:
-    image: ghcr.io/ydddj/relayhub:v2.3.2
+    image: ghcr.io/ydddj/relayhub:v2.4.2
     container_name: relayhub
     restart: unless-stopped
     ports:
@@ -14,7 +14,7 @@ services:
       #   mkdir -p ./data && chown -R 10001:10001 ./data
       # - ./data:/data
     # 进阶：通过 HTTPS 反向代理访问时，可取消下方注释启用 Secure Cookie；
-    # 镜像已内置全部 10 个官方插件的离线商店源（/opt/relayhub/official-plugins），断网亦可一键安装。
+    # 镜像已内置全部 11 个官方插件的离线商店源（/opt/relayhub/official-plugins），断网亦可一键安装。
     # environment:
     #   - RELAYHUB_COOKIE_SECURE=true
 
