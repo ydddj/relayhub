@@ -5,19 +5,23 @@
     <img alt="RelayHub" src="assets/logo-wordmark-light.svg" width="300" />
   </picture>
 
-  <p><strong>v2.4.3</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
+  <p><strong>v2.5.0</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
   <p><code>Rust Single Binary</code> · <code>linux/amd64 &amp; linux/arm64</code> · <code>Zero External CDN</code></p>
 </div>
 
-# RelayHub v2.4.3
+# RelayHub v2.5.0
 
 **RelayHub** 是一款面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心（`linux/amd64` & `linux/arm64` 原生双架构镜像，零外部 CDN 依赖）。
 
 ---
 
-## 核心特性（v2.4.3）
+## 核心特性（v2.5.0）
 
-> **v2.4.3 更新亮点**：全面交付 WebUI Wave 3A / 3B / 3C 数据可视化与交互体验升级——新增概览分发链路拓扑看板（严格对齐门铃直发与有效升级路由语义）、运行健康环与渠道投递计量条、KPI 语义辉光与下钻交互、MonotoneX 趋势折线图与悬浮提示、无锁右滑详情抽屉与双模式甜甜圈分布图、实时状态呼吸脉动及全站 5 大核心页面统一卡片头质感，并补齐全站 9 视图 / 24 路由与移动端零溢出真实无头 Chromium E2E 回归护栏。
+> **v2.5.0 更新亮点**：
+> - **内置与远程模板库全套**：Core 内置 12 套高频离线模板（含 `sample_vars` 真实渲染预览、变量说明与脱敏调用片段）、支持复用 SSRF/HTTPS-only 安全底座的远程模板库源热更与离线降级、冲突保护批量导入，通知模板页升级为「我的模板 / 模板库」双胶囊与右侧浮岛详情抽屉；
+> - **通用入站原生绑定模板**：`inbound_profiles` 零破坏支持 `template_id` 绑定（渲染异常安全降级不丢消息）、在线试跑预览及「导入模板并一键创建通用入站」；
+> - **告警升级模板化与 DNS 阻塞池隔离**：`src/webhook.rs` / `src/worker.rs` 真正接入数据库 `alert.escalate` 模板（单次查询防 N+1 + 脱敏回退）；`src/net_guard.rs` 升级为固定上限独立 OS 线程池 + Singleflight 有界异步 DNS 解析，彻底消除卡死 DNS 耗尽 Tokio 阻塞池风险并守住防 DNS 重绑定门禁；
+> - **安全与体验打磨**：安全页 API Token 卡片升级为 Yuki 风格（小眼睛按需显影、一键复制、离页自动清除明文、审计日志 `secret.reveal`）；`UI_STANDARD.md` 正文全量对齐 Wave 3A–3C 与 `v2.5.0`。
 
 1. **均衡插件化架构（默认极简 · 按需安装）**
    - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
@@ -85,7 +89,7 @@ spec:
     fsGroup: 10001
   containers:
     - name: relayhub
-      image: ghcr.io/ydddj/relayhub:v2.4.3
+      image: ghcr.io/ydddj/relayhub:v2.5.0
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
@@ -169,7 +173,7 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 cosign verify \
   --certificate-identity-regexp='^https://github\.com/ydddj/relayhub-src/\.github/workflows/ghcr\.yml@refs/(heads/main|tags/v.+)$' \
   --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
-  ghcr.io/ydddj/relayhub:v2.4.3
+  ghcr.io/ydddj/relayhub:v2.5.0
 ```
 
 > 生产环境建议进一步按不可变 digest 验签并固定部署：`ghcr.io/ydddj/relayhub@sha256:<manifest_digest>`。
@@ -180,10 +184,10 @@ cosign verify \
 
 ```bash
 # 查看远端多架构 manifest digest 及各平台 digest
-docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.4.3
+docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.5.0
 
 # 查看本地已拉取镜像的 RepoDigest
-docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.4.3
+docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.5.0
 
 # 与 Release 发布的 SHA256SUMS 逐项比对
 cat SHA256SUMS
@@ -199,7 +203,7 @@ cat SHA256SUMS
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
-  ghcr.io/ydddj/relayhub:v2.4.3
+  ghcr.io/ydddj/relayhub:v2.5.0
 ```
 
 ## 防锁死：重置管理员账号与密码（即时热加载，无需重启容器）
@@ -218,5 +222,5 @@ docker exec -it relayhub relayhub reset-password --username opsadmin --password 
 make ui-check        # JS 语法 + UI_STANDARD.md 静态门禁
 make test            # Core Rust 单元与集成测试
 make clippy          # Core Clippy 零告警检查
-make docker-e2e      # 构建 relayhub:2.4.3 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
+make docker-e2e      # 构建 relayhub:2.5.0 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
 ```
