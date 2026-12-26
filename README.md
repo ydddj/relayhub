@@ -5,21 +5,23 @@
     <img alt="RelayHub" src="assets/logo-wordmark-light.svg" width="300" />
   </picture>
 
-  <p><strong>v2.5.1</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
+  <p><strong>v2.5.2</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
   <p><code>Rust Single Binary</code> · <code>linux/amd64 &amp; linux/arm64</code> · <code>Zero External CDN</code></p>
 </div>
 
-# RelayHub v2.5.1
+# RelayHub v2.5.2
 
 **RelayHub** 是一款面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心（`linux/amd64` & `linux/arm64` 原生双架构镜像，零外部 CDN 依赖）。
 
 ---
 
-## 核心特性（v2.5.1）
+## 核心特性（v2.5.2）
 
-> **v2.5.1 更新亮点**：
-> - **模板库 UI 美化与卡片/列表双视图切换**：通知模板「模板库」默认采用多列卡片网格（并支持紧凑水平列表一键切换），新增 `.rh-view-switch` 分段视图切换器（持久化至 `localStorage`）、规整化筛选工具栏、勾选态语义高亮以及跨视图切换/筛选自动保持勾选与键盘焦点；
-> - **延续 `v2.5.0` 核心能力**：内置 12 套高频离线模板与远程模板库源热更/离线降级、通用入站原生绑定 `template_id` 与一键导入创建、告警升级 `alert.escalate` 模板化、固定上限独立 OS 线程池 + Singleflight 有界异步 DNS 防重绑定解析，以及 Yuki 风格 API Token 按需显影与 `secret.reveal` 审计日志。
+> **v2.5.2 更新亮点**：
+> - **通用入站「签名 Header」联动下拉与自定义兼容**：通用入站编辑/新建表单中的签名 Header 字段支持按所选鉴权模式自动联动推荐常用 Header 下拉选项，同时保留自定义 Header 兼容；
+> - **通知路由一键复制直发 URL**：通知路由卡片新增一键复制 `/notify/{route_id}` 直发地址按钮，提升外部业务系统接入效率；
+> - **本地双架构 GHCR 标准化发布**：提供本机 Docker Buildx 双架构（`linux/amd64` + `linux/arm64`）镜像打包直推与 `SHA256SUMS` 公开仓 Release 上传脚本；
+> - **延续 `v2.5.1` / `v2.5.0` 核心能力**：模板库多列卡片/列表双视图切换、内置 12 套高频离线模板与远程模板库源热更/离线降级、通用入站原生绑定 `template_id`、告警升级 `alert.escalate` 模板化、有界异步 DNS 防重绑定解析，以及 API Token 按需显影与 `secret.reveal` 审计日志。
 
 1. **均衡插件化架构（默认极简 · 按需安装）**
    - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
@@ -87,7 +89,7 @@ spec:
     fsGroup: 10001
   containers:
     - name: relayhub
-      image: ghcr.io/ydddj/relayhub:v2.5.1
+      image: ghcr.io/ydddj/relayhub:v2.5.2
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
@@ -156,40 +158,29 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 
 ---
 
-## 镜像验签与校验和核验
+## 镜像发布与校验和核验
 
-官方 GHCR 多架构镜像（`ghcr.io/ydddj/relayhub`）在 CI 中遵循 **「先按不可变 digest 推送 → Sigstore OIDC 无密钥 Cosign 签名与即时验签 → 仅验签通过后提升 OCI 标签」** 流程，确保任意对外可见标签均指向已完成签名的镜像摘要：
+官方 GHCR 多架构镜像（`ghcr.io/ydddj/relayhub`，支持 `linux/amd64` + `linux/arm64`）默认通过本机 Docker Buildx（`scripts/publish_ghcr_local.py`）执行双架构打包直推至 GHCR，并自动生成与上传公开仓 Release `SHA256SUMS` 校验指纹（私有源码仓的 `.github/workflows/ghcr.yml` 仅保留为 `workflow_dispatch` 手动回退通道，不再通过 GitHub Actions `push` 自动构建，也不默认附加 Actions OIDC Cosign 签名）：
 
-- **不可变版本发布（`vX.Y.Z` / `X.Y.Z` + 公开仓 Release `SHA256SUMS`）**：仅由 `refs/tags/v*` 标签推送或手动 `workflow_dispatch` 显式开启 `publish_release=true`（或指定匹配的 `release_tag`）触发；发布前强制校验 Git tag 与 `Cargo.toml` 版本一致，且若远端同名精确版本标签（`vX.Y.Z` / `X.Y.Z`）或公开仓 Release `SHA256SUMS` 已存在不同摘要则立即拦截，绝不静默覆盖历史版本；同次发布按 SemVer 同步推进浮动小版本标签 `vX.Y` 与 `latest`。
-- **滚动主干构建（`latest` / `sha-<short>`）**：常规 `main` 分支推送仅更新 `latest` 与 `sha-<short>` 滚动标签并上传工作流产物 `SHA256SUMS`，不会修改已发布的 `vX.Y.Z` / `X.Y.Z` 标签及公开仓 Release 资产。
+- **不可变版本发布（`vX.Y.Z` / `X.Y.Z` + 公开仓 Release `SHA256SUMS`）**：发布前强制校验 `--release-tag` 与 `Cargo.toml` 版本一致，且若远端同名精确版本标签（`vX.Y.Z` / `X.Y.Z`）或公开仓 Release `SHA256SUMS` 已存在不同摘要则立即拦截，绝不静默覆盖历史版本；同次发布按 SemVer 同步推进浮动小版本标签 `vX.Y` 与 `latest`。
+- **滚动主干构建（`latest` / `sha-<short>`）**：滚动构建仅更新 `latest` 与 `sha-<short>` 标签，不会修改已发布的 `vX.Y.Z` / `X.Y.Z` 不可变版本标签及公开仓 Release 资产。
 
-### 1. 使用 Cosign 验证镜像签名（Sigstore OIDC）
-
-拉取或部署前，可使用 [`cosign`](https://docs.sigstore.dev/cosign/system_config/installation/) 校验镜像确由官方源码仓（`ydddj/relayhub-src`）的 GitHub Actions 工作流签发：
-
-```bash
-cosign verify \
-  --certificate-identity-regexp='^https://github\.com/ydddj/relayhub-src/\.github/workflows/ghcr\.yml@refs/(heads/main|tags/v.+)$' \
-  --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
-  ghcr.io/ydddj/relayhub:v2.5.1
-```
-
-> 生产环境建议进一步按不可变 digest 验签并固定部署：`ghcr.io/ydddj/relayhub@sha256:<manifest_digest>`。
-
-### 2. 核对 `SHA256SUMS` 镜像摘要
+### 核对 `SHA256SUMS` 镜像摘要
 
 从 `https://github.com/ydddj/relayhub/releases` 下载对应版本的 `SHA256SUMS`，并核对多架构 manifest digest 与分架构（`linux/amd64`、`linux/arm64`）digest：
 
 ```bash
 # 查看远端多架构 manifest digest 及各平台 digest
-docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.5.1
+docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.5.2
 
 # 查看本地已拉取镜像的 RepoDigest
-docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.5.1
+docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.5.2
 
 # 与 Release 发布的 SHA256SUMS 逐项比对
 cat SHA256SUMS
 ```
+
+> 生产环境建议按不可变 digest 固定部署：`ghcr.io/ydddj/relayhub@sha256:<manifest_digest>`。
 
 ---
 
@@ -201,7 +192,7 @@ cat SHA256SUMS
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
-  ghcr.io/ydddj/relayhub:v2.5.1
+  ghcr.io/ydddj/relayhub:v2.5.2
 ```
 
 ## 防锁死：重置管理员账号与密码（即时热加载，无需重启容器）
@@ -220,5 +211,5 @@ docker exec -it relayhub relayhub reset-password --username opsadmin --password 
 make ui-check        # JS 语法 + UI_STANDARD.md 静态门禁
 make test            # Core Rust 单元与集成测试
 make clippy          # Core Clippy 零告警检查
-make docker-e2e      # 构建 relayhub:2.5.1 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
+make docker-e2e      # 构建 relayhub:2.5.2 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
 ```
