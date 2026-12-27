@@ -5,23 +5,21 @@
     <img alt="RelayHub" src="assets/logo-wordmark-light.svg" width="300" />
   </picture>
 
-  <p><strong>v2.5.2</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
+  <p><strong>v2.5.3</strong> · 面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心</p>
   <p><code>Rust Single Binary</code> · <code>linux/amd64 &amp; linux/arm64</code> · <code>Zero External CDN</code></p>
 </div>
 
-# RelayHub v2.5.2
+# RelayHub v2.5.3
 
 **RelayHub** 是一款面向自建与 Homelab / NAS 生态的纯 Rust 单二进制统一告警接收、多渠道通知路由与均衡插件化中心（`linux/amd64` & `linux/arm64` 原生双架构镜像，零外部 CDN 依赖）。
 
 ---
 
-## 核心特性（v2.5.2）
+## 核心特性（v2.5.3）
 
-> **v2.5.2 更新亮点**：
-> - **通用入站「签名 Header」联动下拉与自定义兼容**：通用入站编辑/新建表单中的签名 Header 字段支持按所选鉴权模式自动联动推荐常用 Header 下拉选项，同时保留自定义 Header 兼容；
-> - **通知路由一键复制直发 URL**：通知路由卡片新增一键复制 `/notify/{route_id}` 直发地址按钮，提升外部业务系统接入效率；
-> - **本地双架构 GHCR 标准化发布**：提供本机 Docker Buildx 双架构（`linux/amd64` + `linux/arm64`）镜像打包直推与 `SHA256SUMS` 公开仓 Release 上传脚本；
-> - **延续 `v2.5.1` / `v2.5.0` 核心能力**：模板库多列卡片/列表双视图切换、内置 12 套高频离线模板与远程模板库源热更/离线降级、通用入站原生绑定 `template_id`、告警升级 `alert.escalate` 模板化、有界异步 DNS 防重绑定解析，以及 API Token 按需显影与 `secret.reveal` 审计日志。
+> **v2.5.3 更新亮点**：
+> - **WebUI 全站去三层 Card 扁平化分层美化**：二级切换 Tab 栏去外层卡片壳、核心列表/网格/表格页改用无壳 `.rh-section` 直出画布、统一 `.rh-flip-row` / `.rh-c2b-item` / `.rh-tpl-lib-card` 1 级主体卡片材质（淘汰旧版硬边框套盒）、系统设置折叠区与弹窗内部去嵌套扁平化，全站视觉表面层级严格收敛至 `<= 2` 层并纳入真无头 Chromium 自动化门禁；
+> - **延续 `v2.5.2` 核心能力**：通用入站签名 Header 联动下拉与自定义兼容、通知路由一键复制直发 URL、本机 Docker Buildx 双架构 GHCR 直推与 `SHA256SUMS` 公开仓 Release 发布流、模板库卡片/列表双视图切换、内置 12 套高频离线模板与远程模板库源热更/离线降级，以及 API Token 按需显影与 `secret.reveal` 审计日志。
 
 1. **均衡插件化架构（默认极简 · 按需安装）**
    - **Core 内置 4 大高频通知渠道**：`qywx`（企业微信自建应用，含 `access_token` 缓存、过期自动刷新重试与 UTF-8 安全截断）、`bark`、`telegram`（安全 HTML 转义 + 图文发送）、`webhook`；
@@ -89,7 +87,7 @@ spec:
     fsGroup: 10001
   containers:
     - name: relayhub
-      image: ghcr.io/ydddj/relayhub:v2.5.2
+      image: ghcr.io/ydddj/relayhub:v2.5.3
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
@@ -171,10 +169,10 @@ https://<your-domain>/api/plugins/qywx_bot/callback
 
 ```bash
 # 查看远端多架构 manifest digest 及各平台 digest
-docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.5.2
+docker buildx imagetools inspect ghcr.io/ydddj/relayhub:v2.5.3
 
 # 查看本地已拉取镜像的 RepoDigest
-docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.5.2
+docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ydddj/relayhub:v2.5.3
 
 # 与 Release 发布的 SHA256SUMS 逐项比对
 cat SHA256SUMS
@@ -192,7 +190,7 @@ cat SHA256SUMS
 docker run -d --name relayhub \
   -p 18118:18118 \
   -v /path/to/medirecv_data:/data \
-  ghcr.io/ydddj/relayhub:v2.5.2
+  ghcr.io/ydddj/relayhub:v2.5.3
 ```
 
 ## 防锁死：重置管理员账号与密码（即时热加载，无需重启容器）
@@ -211,5 +209,5 @@ docker exec -it relayhub relayhub reset-password --username opsadmin --password 
 make ui-check        # JS 语法 + UI_STANDARD.md 静态门禁
 make test            # Core Rust 单元与集成测试
 make clippy          # Core Clippy 零告警检查
-make docker-e2e      # 构建 relayhub:2.5.2 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
+make docker-e2e      # 构建 relayhub:2.5.3 镜像并执行真容器全链路 E2E（支持 PLUGIN_BUNDLE_MODE=release|local|none）
 ```
